@@ -492,14 +492,14 @@ let _sitioPausado = false;
 
 async function verificarEstadoSitio() {
   try {
-    const res = await fetch('estado.json?t=' + Date.now(), {
-      cache: 'no-store',
-      headers: { 'Cache-Control': 'no-cache' }
+    const res = await fetch('estado.json?v=' + Date.now(), {
+      cache: 'no-store'
     });
     if (!res.ok) return;
-    const data = await res.json();
+    const texto = await res.text();
+    const estaPausado = texto.toLowerCase().includes('false');
 
-    if (data.activo === false && !_sitioPausado) {
+    if (estaPausado && !_sitioPausado) {
       _sitioPausado = true;
       if (typeof audio !== 'undefined') {
         audio.pause();
@@ -510,14 +510,14 @@ async function verificarEstadoSitio() {
           <h2>Sitio pausado</h2>
         </div>
       `;
-    } else if (data.activo === true && _sitioPausado) {
+    } else if (!estaPausado && _sitioPausado) {
       window.location.reload();
     }
   } catch (e) {}
 }
 
 verificarEstadoSitio();
-setInterval(verificarEstadoSitio, 4000);
+setInterval(verificarEstadoSitio, 3000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     verificarEstadoSitio();
