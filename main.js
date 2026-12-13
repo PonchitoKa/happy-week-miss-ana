@@ -74,18 +74,18 @@ let SMOKE_ALPHA_SCALE = 1;
 let CURRENT_SMOKE_SCALE = 1;
 
 function drawCloudSmoke(x, y) {
-  const s = Math.max(0.45, CURRENT_SMOKE_SCALE);
-  for (let i = 0; i < 5; i++) {
-    const dx = (Math.random() - 0.5) * (6 * s);
-    const dy = (Math.random() - 0.5) * (6 * s);
-    const r = (2.8 + Math.random() * 2.5) * s;
+  const s = Math.max(0.55, CURRENT_SMOKE_SCALE);
+  for (let i = 0; i < 6; i++) {
+    const dx = (Math.random() - 0.5) * (7 * s);
+    const dy = (Math.random() - 0.5) * (7 * s);
+    const r = (4.2 + Math.random() * 3.5) * s;
     ctx.save();
-    ctx.globalAlpha = (0.18 + Math.random() * 0.2) * SMOKE_ALPHA_SCALE;
+    ctx.globalAlpha = (0.14 + Math.random() * 0.16) * SMOKE_ALPHA_SCALE;
     ctx.beginPath();
     ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
     ctx.fillStyle = '#fff';
-    ctx.shadowColor = '#e0e0e0';
-    ctx.shadowBlur = 4 * s;
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 8 * s;
     ctx.fill();
     ctx.restore();
   }
@@ -94,33 +94,29 @@ function drawCloudSmoke(x, y) {
 // ===================== LÓGICA PARA HUMO CONTINUO =====================
 let ultimaPosicionHumo = { x: -1, y: -1 };
 function drawContinuousSmokeTrail(x, y) {
-    if (ultimaPosicionHumo.x === -1) {
-        ultimaPosicionHumo.x = x;
-        ultimaPosicionHumo.y = y;
-    }
-    const dx = x - ultimaPosicionHumo.x;
-    const dy = y - ultimaPosicionHumo.y;
-    const distancia = Math.hypot(dx, dy);
-    const paso = 5;
-    if (distancia > paso) {
-        const numNubes = Math.floor(distancia / paso);
-        for (let i = 1; i <= numNubes; i++) {
-            const t = i / numNubes;
-            const interX = ultimaPosicionHumo.x + dx * t;
-            const interY = ultimaPosicionHumo.y + dy * t;
-            drawCloudSmoke(interX, interY);
-            if (typeof drawnSmoke !== 'undefined') {
-                drawnSmoke.push([interX, interY]);
-            }
-        }
-    } else {
-        drawCloudSmoke(x, y);
-        if (typeof drawnSmoke !== 'undefined') {
-            drawnSmoke.push([x, y]);
-        }
-    }
+  if (ultimaPosicionHumo.x === -1) {
     ultimaPosicionHumo.x = x;
     ultimaPosicionHumo.y = y;
+  }
+  const dx = x - ultimaPosicionHumo.x;
+  const dy = y - ultimaPosicionHumo.y;
+  const distancia = Math.hypot(dx, dy);
+  const paso = 3;
+  if (distancia > paso) {
+    const numNubes = Math.floor(distancia / paso);
+    for (let i = 1; i <= numNubes; i++) {
+      const t = i / numNubes;
+      const interX = ultimaPosicionHumo.x + dx * t;
+      const interY = ultimaPosicionHumo.y + dy * t;
+      drawCloudSmoke(interX, interY);
+      if (typeof drawnSmoke !== 'undefined') drawnSmoke.push([interX, interY]);
+    }
+  } else {
+    drawCloudSmoke(x, y);
+    if (typeof drawnSmoke !== 'undefined') drawnSmoke.push([x, y]);
+  }
+  ultimaPosicionHumo.x = x;
+  ultimaPosicionHumo.y = y;
 }
 
 // ===================== Letras (paths block) =====================
@@ -250,8 +246,9 @@ function drawFireworks(){
   }
 }
 
-// ===================== Construcción dinámica de paths con auto-escala =====================
-function construirPaths(m1, m2=null, incluirCorazon=true){
+// ===================== Construcción dinámica de paths (soporta 1, 2 o 3 líneas) =====================
+function construirPaths(lineasTexto, incluirCorazon=true){
+  const lineasValidas = lineasTexto.filter(l => l && l.trim().length > 0);
   const BASE_LETTER_W = 38, BASE_LETTER_H = 80;
   const cw = canvas.width / DPR, ch = canvas.height / DPR;
   const isMobile = cw <= 768;
@@ -286,64 +283,66 @@ function construirPaths(m1, m2=null, incluirCorazon=true){
     return w;
   }
 
-  const corazonEnLinea2 = Boolean(m2 && incluirCorazon);
-  const corazonEnLinea1 = Boolean(!m2 && incluirCorazon);
-
   const MARGIN = Math.max(16, cw * 0.04);
-  const line1W = widthOf(m1, corazonEnLinea1); 
-  const line2W = m2 ? widthOf(m2, corazonEnLinea2) : 0;
-  const maxW   = Math.max(line1W, line2W);
+  const numLineas = lineasValidas.length;
+  const LINE_GAP = 65;
 
-  const sByWidth  = (cw - 2*MARGIN) / Math.max(1, maxW);
-  const sByHeight = (ch - 2*MARGIN) / (m2 ? (BASE_LETTER_H*2 + 80) : BASE_LETTER_H + 40);
+  let maxW = 0;
+  lineasValidas.forEach((linea, idx) => {
+    const llevaCorazon = incluirCorazon && (idx === numLineas - 1);
+    const w = widthOf(linea, llevaCorazon);
+    if (w > maxW) maxW = w;
+  });
+
+  const baseTotalH = numLineas * BASE_LETTER_H + Math.max(0, numLineas - 1) * LINE_GAP;
+  const sByWidth  = (cw - 2 * MARGIN) / Math.max(1, maxW);
+  const sByHeight = (ch - 2 * MARGIN) / (baseTotalH + 40);
   const s = Math.max(0.4, Math.min(0.95, Math.min(sByWidth, sByHeight)));
 
   let paths = [], letraIndices = [];
+  let charCounter = 0;
 
   function pushLine(text, yTop, llevaCorazon){
-    const xStart = (cw - widthOf(text, llevaCorazon)*s) / 2;
+    const xStart = (cw - widthOf(text, llevaCorazon) * s) / 2;
     let x = xStart;
-    for(let i=0;i<text.length;i++){
-      const ch=text[i];
-      if(ch===' '){ x += espPalabra*s; continue; }
-      const glyph=blockLetters[ch] || blockLetters[' '];
+    for(let i = 0; i < text.length; i++){
+      const ch = text[i];
+      if(ch === ' '){ x += espPalabra * s; charCounter++; continue; }
+      const glyph = blockLetters[ch] || blockLetters[' '];
       for(const seg of glyph){
-        const segAbs=seg.map(([px,py])=>[x + px*s, yTop + py*s]);
-        paths.push(segAbs); letraIndices.push(i);
+        const segAbs = seg.map(([px, py]) => [x + px * s, yTop + py * s]);
+        paths.push(segAbs);
+        letraIndices.push(charCounter);
       }
-      x += (Math.max(BASE_LETTER_W,38))*s;
-      if(i<text.length-1) x += esp*s;
+      x += Math.max(BASE_LETTER_W, 38) * s;
+      if(i < text.length - 1) x += esp * s;
+      charCounter++;
     }
     return { xEnd: x };
   }
 
-  const totalH = m2 ? (BASE_LETTER_H*2 + 80*s) : (BASE_LETTER_H*s);
-  const offsetY = (ch - totalH)/2;
+  const totalH = baseTotalH * s;
+  const offsetY = (ch - totalH) / 2;
+  let lastLineEnd = 0, lastLineY = offsetY;
 
-  const line1Y = offsetY;
-  const { xEnd: text1End } = pushLine(m1, line1Y, corazonEnLinea1);
+  lineasValidas.forEach((linea, idx) => {
+    const llevaCorazon = incluirCorazon && (idx === numLineas - 1);
+    const lineY = offsetY + idx * (BASE_LETTER_H + LINE_GAP) * s;
+    const { xEnd } = pushLine(linea, lineY, llevaCorazon);
+    lastLineEnd = xEnd;
+    lastLineY = lineY;
+  });
 
-  let text2End = 0, line2Y = 0;
-  if(m2){
-    const gap = 70*s;
-    line2Y = line1Y + BASE_LETTER_H*s + gap;
-    const res2 = pushLine(m2, line2Y, corazonEnLinea2);
-    text2End = res2.xEnd;
-  }
-
-  if (incluirCorazon){
+  if (incluirCorazon && numLineas > 0){
     const HEART_H  = 80 * corazonScale;
     const HEART_GAP = isSmallMobile ? 4 : (isMobile ? 6 : 8);
-    const targetEnd = corazonEnLinea2 ? text2End : text1End;
-    const targetY   = corazonEnLinea2 ? line2Y : line1Y;
-
-    const heartX = targetEnd + esp*s + HEART_GAP*s;
-    const heartY = targetY + (BASE_LETTER_H*s - HEART_H*s)/2;
+    const heartX = lastLineEnd + esp * s + HEART_GAP * s;
+    const heartY = lastLineY + (BASE_LETTER_H * s - HEART_H * s) / 2;
     const heart = blockLetters['♥'][0].map(
-      ([px,py]) => [heartX + px*corazonScale*s, heartY + py*corazonScale*s]
+      ([px, py]) => [heartX + px * corazonScale * s, heartY + py * corazonScale * s]
     );
     paths.push(heart);
-    letraIndices.push(m1.length + (m2?m2.length:0));
+    letraIndices.push(charCounter);
   }
 
   return { paths, letraIndices, scaleForPlane: s, totalHeight: totalH, offsetYCenter: offsetY };
@@ -357,18 +356,11 @@ function iniciarAnimacionSecuencial(nombre){
   const cw = canvas.width/DPR;
   const isMobile = cw <= 768;
 
-  const primerMensajeL1 = 'FELIZ SEMANA';
-  const primerMensajeL2 = isMobile ? nombre : (nombre ? ' ' + nombre : null);
-  const mensajeConNombre = { 
-      lineas: isMobile ? [primerMensajeL1, primerMensajeL2] : [(primerMensajeL1 + (nombre ? ' ' + nombre : '')).trim().toUpperCase(), null],
-      tieneCorazon: true 
-  };
-
   const secuenciaDeMensajes = [
-    { lineas: ['DONDE DIOS'], tieneCorazon: false },
-    { lineas: ['TE PLANTE'], tieneCorazon: false },
+    { lineas: ['DONDE', 'DIOS'], tieneCorazon: false },
+    { lineas: ['TE', 'PLANTE'], tieneCorazon: false },
     { lineas: ['FLORECE'], tieneCorazon: false },
-    mensajeConNombre
+    { lineas: ['FELIZ', 'SEMANA', nombre], tieneCorazon: true }
   ];
 
   let mensajeActualIdx = 0;
@@ -382,7 +374,7 @@ function iniciarAnimacionSecuencial(nombre){
 
   function prepararMensaje(indice) {
     const mensaje = secuenciaDeMensajes[indice];
-    const pkt = construirPaths(mensaje.lineas[0], mensaje.lineas[1], mensaje.tieneCorazon);
+    const pkt = construirPaths(mensaje.lineas, mensaje.tieneCorazon);
     
     paths = pkt.paths;
     letraIndices = pkt.letraIndices;
@@ -481,24 +473,3 @@ function iniciarAnimacionSecuencial(nombre){
   }
   animar();
 }
-
-async function verificarEstadoSitio() {
-  try {
-    const res = await fetch('/?check=' + Date.now(), {
-      cache: 'no-store',
-      headers: { 'Cache-Control': 'no-cache' }
-    });
-    const texto = await res.text();
-    if (texto.includes('Sitio pausado')) {
-      document.body.innerHTML = '<h2 style="text-align:center;margin-top:20%">Sitio pausado</h2>';
-      window.location.replace('/?pausado=' + Date.now());
-    }
-  } catch (e) {}
-}
-
-setInterval(verificarEstadoSitio, 3000);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    verificarEstadoSitio();
-  }
-});
