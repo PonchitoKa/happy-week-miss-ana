@@ -364,7 +364,8 @@ function iniciarAnimacionSecuencial(nombre){
     { lineas: ['DONDE', 'DIOS'], tieneCorazon: false },
     { lineas: ['TE', 'PLANTE'], tieneCorazon: false },
     { lineas: ['FLORECE'], tieneCorazon: false },
-    { lineas: ['FELIZ', 'SEMANA', nombre], tieneCorazon: true }
+    { lineas: ['FELIZ', 'SEMANA'], tieneCorazon: false },
+    { lineas: ['DTB', nombre], tieneCorazon: true }
   ];
 
   let mensajeActualIdx = 0;
