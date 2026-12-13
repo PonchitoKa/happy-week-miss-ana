@@ -487,16 +487,17 @@ function iniciarAnimacionSecuencial(nombre){
   animar();
 }
 
-// ===================== Control Remoto de Pausa / Activación =====================
+// ===================== Control Remoto Instantáneo (vía API de GitHub) =====================
 let _sitioPausado = false;
 
 async function verificarEstadoSitio() {
   try {
-    const res = await fetch('estado.json?v=' + Date.now(), {
+    const res = await fetch('https://api.github.com/repos/PonchitoKa/happy-week-miss-ana/contents/estado.json?t=' + Date.now(), {
       cache: 'no-store'
     });
     if (!res.ok) return;
-    const texto = await res.text();
+    const data = await res.json();
+    const texto = atob(data.content.replace(/\s/g, ''));
     const estaPausado = texto.toLowerCase().includes('false');
 
     if (estaPausado && !_sitioPausado) {
