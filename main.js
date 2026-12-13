@@ -73,21 +73,31 @@ function drawPlane(x,y,angle=0, scaleFactor=1){
 let SMOKE_ALPHA_SCALE = 1;
 let CURRENT_SMOKE_SCALE = 1;
 
+// Capa en memoria para el humo (mantiene 60 FPS fluidos en celular)
+const smokeCanvas = document.createElement('canvas');
+const smokeCtx = smokeCanvas.getContext('2d');
+
+function limpiarCapaHumo() {
+  smokeCanvas.width = canvas.width;
+  smokeCanvas.height = canvas.height;
+  smokeCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+
 function drawCloudSmoke(x, y) {
   const s = Math.max(0.55, CURRENT_SMOKE_SCALE);
   for (let i = 0; i < 6; i++) {
     const dx = (Math.random() - 0.5) * (7 * s);
     const dy = (Math.random() - 0.5) * (7 * s);
     const r = (4.2 + Math.random() * 3.5) * s;
-    ctx.save();
-    ctx.globalAlpha = (0.14 + Math.random() * 0.16) * SMOKE_ALPHA_SCALE;
-    ctx.beginPath();
-    ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff';
-    ctx.shadowColor = '#ffffff';
-    ctx.shadowBlur = 8 * s;
-    ctx.fill();
-    ctx.restore();
+    smokeCtx.save();
+    smokeCtx.globalAlpha = 0.14 + Math.random() * 0.16;
+    smokeCtx.beginPath();
+    smokeCtx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+    smokeCtx.fillStyle = '#fff';
+    smokeCtx.shadowColor = '#ffffff';
+    smokeCtx.shadowBlur = 8 * s;
+    smokeCtx.fill();
+    smokeCtx.restore();
   }
 }
 
@@ -106,14 +116,10 @@ function drawContinuousSmokeTrail(x, y) {
     const numNubes = Math.floor(distancia / paso);
     for (let i = 1; i <= numNubes; i++) {
       const t = i / numNubes;
-      const interX = ultimaPosicionHumo.x + dx * t;
-      const interY = ultimaPosicionHumo.y + dy * t;
-      drawCloudSmoke(interX, interY);
-      if (typeof drawnSmoke !== 'undefined') drawnSmoke.push([interX, interY]);
+      drawCloudSmoke(ultimaPosicionHumo.x + dx * t, ultimaPosicionHumo.y + dy * t);
     }
   } else {
     drawCloudSmoke(x, y);
-    if (typeof drawnSmoke !== 'undefined') drawnSmoke.push([x, y]);
   }
   ultimaPosicionHumo.x = x;
   ultimaPosicionHumo.y = y;
@@ -350,8 +356,6 @@ function construirPaths(lineasTexto, incluirCorazon=true){
 
 
 // ===================== Animación SECUENCIAL =====================
-var drawnSmoke = [];
-
 function iniciarAnimacionSecuencial(nombre){
   const cw = canvas.width/DPR;
   const isMobile = cw <= 768;
@@ -384,7 +388,7 @@ function iniciarAnimacionSecuencial(nombre){
     offsetYCenter = pkt.offsetYCenter;
 
     pathIdx=0; puntoIdx=0; t=0; estado='dibuja';
-    drawnSmoke=[];
+    limpiarCapaHumo();
     fireworks=[];
     showFireworks=false;
     fireworkTimer=0;
@@ -400,7 +404,12 @@ function iniciarAnimacionSecuencial(nombre){
     drawBackground();
     updateClouds(); for(const c of clouds) drawCloudSprite(c);
     if(showFireworks){ updateFireworks(); drawFireworks(); if(fireworkTimer%20===0 && fireworkTimer<100) launchFirework(); fireworkTimer++; }
-    for(const p of drawnSmoke) drawCloudSmoke(p[0],p[1]);
+    
+    // Dibuja todo el humo acumulado como una sola capa fluida
+    ctx.save();
+    ctx.globalAlpha = SMOKE_ALPHA_SCALE;
+    ctx.drawImage(smokeCanvas, 0, 0, cw, canvas.height / DPR);
+    ctx.restore();
 
     if (fase === 'dibujando' && pathIdx >= paths.length && !showFireworks) {
         showFireworks = true;
