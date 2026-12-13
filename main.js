@@ -36,6 +36,7 @@ window.addEventListener('resize', setupCanvas);
 // ===================== Submit =====================
 form.addEventListener('submit', (e)=>{
   e.preventDefault();
+  if (_sitioPausado) return;
   let nombre = input.value.trim();
   if(!nombre) return;
   nombre = quitarTildes(nombre).toUpperCase();
@@ -401,6 +402,8 @@ function iniciarAnimacionSecuencial(nombre){
   prepararMensaje(mensajeActualIdx);
 
   function animar(){
+    if (_sitioPausado) return;
+
     ctx.clearRect(0,0,cw,canvas.height/DPR);
     drawBackground();
     updateClouds(); for(const c of clouds) drawCloudSprite(c);
@@ -483,3 +486,40 @@ function iniciarAnimacionSecuencial(nombre){
   }
   animar();
 }
+
+// ===================== Control Remoto de Pausa / Activación =====================
+let _sitioPausado = false;
+
+async function verificarEstadoSitio() {
+  try {
+    const res = await fetch('estado.json?t=' + Date.now(), {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    if (data.activo === false && !_sitioPausado) {
+      _sitioPausado = true;
+      if (typeof audio !== 'undefined') {
+        audio.pause();
+        audio.currentTime = 0;
+      }
+      document.body.innerHTML = `
+        <div style="margin:0;height:100vh;display:flex;justify-content:center;align-items:center;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;text-align:center;padding:20px;">
+          <h2>Sitio pausado</h2>
+        </div>
+      `;
+    } else if (data.activo === true && _sitioPausado) {
+      window.location.reload();
+    }
+  } catch (e) {}
+}
+
+verificarEstadoSitio();
+setInterval(verificarEstadoSitio, 4000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    verificarEstadoSitio();
+  }
+});
